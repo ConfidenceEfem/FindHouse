@@ -56,42 +56,55 @@ export const signInUser = async (value) => {
   }
 };
 
-export const generateAndStoreOtp = async (email) => {
+
+// generating and storing otp
+export const generateAndStoreOtp = async (email,userId, setLoading) => {
 
  try {
 
-  const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
+  const generateOTP = () =>  {
+    return  Math.floor(100000 + Math.random() * 900000).toString();
+  }
+  const otpExpiresAt = () =>{
+    return Date.now() + 5 * 60 * 1000;
+  }
   
-  console.log("generated otp", generateOTP());
 
-const docRef = doc(db, "otps", email )
+const docRef = doc(db, "otps", userId )
 
 const docSnap = await getDoc(docRef)
 
 if(docSnap?.exists){
-await deleteDoc(docRef).then(async ()=>{
-    await setDoc(docRef, {
+  console.log("this is when there is otp before deleting")
+await deleteDoc(docRef)
+console.log("this is otp after deleting")
+  await setDoc(docRef, {
     otp: generateOTP(),
     createdAt: serverTimestamp(),
     email: email
   });  
-})
 }else{
+  console.log("this is when there is no current existing otp")
       await setDoc(docRef, {
     otp: generateOTP(),
     createdAt: serverTimestamp(),
-    email: email
+    email: email,
+    otpExpiresAt: otpExpiresAt(),
   });
 }
  } catch (error) {
+  console.log("error during generating otp", error)
     return error
  }
 };
 
-export const checkAndVerifyOTP = async (email, userOtp, setLoading) => {
+
+// checking and verifying otp
+export const checkAndVerifyOTP = async ( userOtp,userId, setLoading) => {
 try {
     setLoading(true)
-    const docRef =  doc(db, "otps", email)
+    const docRef =  doc(db, "otps", userId)
+    const userDocRef =  doc(db, "users", userId)
 
     const snapDoc = await getDoc(docRef)
 
@@ -119,55 +132,34 @@ try {
     if(userOtp === otp){
     console.log("Email Verified")
 
-    // Step 1: Query for the document where email matches
-    const usersRef = collection(db, "users");
-    const q = query(usersRef, where("email", "==", email));
-    const querySnapshot = await getDocs(q);
+     await updateDoc(userDocRef, { isEmailVerified: true}).then(()=>{
 
+          Swal.fire({
+        title: 'Email Verified Successfully',
+        icon: 'success',
+        showConfirmButton: false,
+        timer: 1500
+      })
+     });
 
-    console.log(querySnapshot, "all documents")
-    if (querySnapshot?.empty) {
-      console.log("No user found with that email");
-      return;
-    }
-
-    // Step 2: Get the document ID (assuming email is unique)
-    const userDoc = querySnapshot?.docs?.[0]; 
-    console.log("userDoc", userDoc)
-    const docRefUser = doc(db, "users", userDoc?.id);
-
-    // Step 3: Update the field
-    await updateDoc(docRefUser, {
-      isEmailVerified: true
-    });
     setLoading(false)
-
     console.log("Email verification status updated");
-
-
-
     await deleteDoc(docRef);
 }else{
     setLoading(false)
     console.log("Invalid OTP")
 }
-
   }
-
-
 } catch (error) {
     setLoading(false)
     return error
 }
 }
 
-export const createAndStoreNewUserData = async (value) => {
+export const createAndStoreNewUserData = async (value, setLoading) => {
   try {
-    console.log("user data gotten in the api function", value);
     const newUser = await signUpNewUser(value);
-    console.log("User created on auth", newUser);
     if (newUser) {
-      console.log("before user data is created", value);
       const user = newUser?.user;
       await setDoc(doc(db, "users", user?.uid), {
         firstName: value?.firstName,
@@ -178,10 +170,9 @@ export const createAndStoreNewUserData = async (value) => {
         isEmailVerified: false,
         createdAt: serverTimestamp(),
       }).then(async (e) => {
-        console.log("email using in registerring",value?.email)
-        console.log("User is created on firestore")
             // calling generate otp 
-        await generateAndStoreOtp(value?.email);
+        await generateAndStoreOtp(value?.email,user?.uid, setLoading);
+        localStorage.setItem("userId", user?.uid)
             // returning user tokens
         const data = {
           message: "User created successfully",

@@ -42,7 +42,7 @@ const navigate = useNavigate()
 
 try{
    
-     const newUser = await createAndStoreNewUserData(values)
+     const newUser = await createAndStoreNewUserData(values,setLoading)
      console.log("New user created", newUser)
      setLoading(false)
     Swal.fire({

@@ -19,6 +19,8 @@ const VerifyEmailPage = ({ email }) => {
 
   console.log("data from use navigate", data);
 
+  const getUserId = localStorage.getItem("userId")
+
   
 
   return (
@@ -30,7 +32,7 @@ const VerifyEmailPage = ({ email }) => {
         }}
         onSubmit={async (e) => {
             console.log(e)
-          await checkAndVerifyOTP(e.email, e.otp, setLoading);
+          await checkAndVerifyOTP( e.otp,getUserId, setLoading);
         }}
       >
         {({handleChange,handleSubmit, setFieldTouched}) => (
